@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { convocatorias } from '../lib/api'
 
 type Convocatoria = {
-  id_convocatoria: string
-  nombre_entidad: string
-  objeto_contrato: string
+  id: string
+  entidad: string
+  titulo: string
   estado: string
   fecha_publicacion: string
 }
@@ -19,11 +19,11 @@ export default function Browse() {
   async function search() {
     setLoading(true)
     try {
-      const data = await convocatorias.search({ 
+      const resp = await convocatorias.search({ 
         entidad: entidad || undefined, 
         estado: estado || undefined 
       } as Record<string, string>)
-      setResults(data)
+      setResults(resp.data || [])
       setSearched(true)
     } finally { setLoading(false) }
   }
@@ -54,9 +54,9 @@ export default function Browse() {
 
       <div className="grid gap-4">
         {results.map(c => (
-          <div key={c.id_convocatoria} className="bg-white border rounded-lg p-4 hover:shadow">
-            <h3 className="font-semibold text-blue-600">{c.objeto_contrato}</h3>
-            <p className="text-sm text-gray-500 mt-1">{c.nombre_entidad}</p>
+          <div key={c.id} className="bg-white border rounded-lg p-4 hover:shadow">
+            <h3 className="font-semibold text-blue-600">{c.titulo}</h3>
+            <p className="text-sm text-gray-500 mt-1">{c.entidad}</p>
             <div className="flex gap-3 mt-2 text-xs">
               <span className="bg-gray-100 px-2 py-0.5 rounded">{c.estado}</span>
               <span className="text-gray-400">{c.fecha_publicacion}</span>

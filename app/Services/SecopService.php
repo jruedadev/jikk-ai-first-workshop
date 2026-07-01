@@ -18,23 +18,12 @@ class SecopService
             '$offset' => $filters['offset'] ?? 0,
         ];
 
-        // Build SoQL $where clause for filters
-        $conditions = [];
+        // ponytail: direct field params — SECOP SODA rejects $where
         if (!empty($filters['entidad'])) {
-            $conditions[] = "upper(entidad) like upper('%{$filters['entidad']}%')";
-        }
-        if (!empty($filters['fecha_desde'])) {
-            $conditions[] = "fecha_publicacion >= '{$filters['fecha_desde']}'";
-        }
-        if (!empty($filters['fecha_hasta'])) {
-            $conditions[] = "fecha_publicacion <= '{$filters['fecha_hasta']}'";
+            $params['entidad'] = $filters['entidad'];
         }
         if (!empty($filters['estado'])) {
-            $conditions[] = "upper(estado) = upper('{$filters['estado']}')";
-        }
-
-        if (!empty($conditions)) {
-            $params['\$where'] = implode(' AND ', $conditions);
+            $params['estado_del_procedimiento'] = $filters['estado'];
         }
 
         // ponytail: no pagination metadata — SECOP SODA returns raw arrays,
@@ -70,14 +59,14 @@ class SecopService
     private function mapItem(array $raw): array
     {
         return [
-            'id' => $raw['id'] ?? '',
-            'titulo' => $raw['objeto_del_contrato'] ?? $raw['nombre_del_proceso'] ?? 'Sin título',
-            'entidad' => $raw['entidad'] ?? '',
-            'estado' => $raw['estado'] ?? '',
-            'fecha_publicacion' => $raw['fecha_publicacion'] ?? '',
-            'modalidad' => $raw['modalidad_de_contratacion'] ?? '',
-            'valor' => $raw['valor_del_contrato'] ?? null,
-            'municipio' => $raw['municipio'] ?? '',
+            'id'                  => $raw['id_del_proceso'] ?? $raw['id'] ?? '',
+            'titulo'              => $raw['objeto_del_contrato'] ?? $raw['referencia_del_proceso'] ?? $raw['nombre_del_procedimiento'] ?? 'Sin título',
+            'entidad'             => $raw['entidad'] ?? $raw['nombre_entidad'] ?? '',
+            'estado'              => $raw['estado_del_procedimiento'] ?? $raw['estado'] ?? '',
+            'fecha_publicacion'   => $raw['fecha_de_publicacion_del'] ?? $raw['fecha_publicacion'] ?? '',
+            'modalidad'           => $raw['modalidad_de_contratacion'] ?? '',
+            'valor'               => $raw['precio_base'] ?? $raw['valor_del_contrato'] ?? null,
+            'municipio'           => $raw['ciudad_de_la_unidad_de'] ?? $raw['municipio'] ?? '',
         ];
     }
 }

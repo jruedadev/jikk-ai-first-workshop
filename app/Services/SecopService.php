@@ -14,14 +14,12 @@ class SecopService
     public function search(array $filters = []): array
     {
         $params = [
-            '$limit' => $filters['limit'] ?? 50,
-            '$offset' => $filters['offset'] ?? 0,
+            '$limit'   => $filters['limit'] ?? 1000,
+            '$offset'  => $filters['offset'] ?? 0,
         ];
 
-        // ponytail: direct field params — SECOP SODA rejects $where
-        if (!empty($filters['entidad'])) {
-            $params['entidad'] = $filters['entidad'];
-        }
+        // ponytail: solo estado va como param directo (valores categóricos);
+        // entidad se filtra en PHP porque SODA solo hace exact match
         if (!empty($filters['estado'])) {
             $params['estado_del_procedimiento'] = $filters['estado'];
         }
@@ -38,6 +36,17 @@ class SecopService
         $raw = $response->json() ?? [];
 
         $data = array_map(fn ($item) => $this->mapItem($item), $raw);
+
+        // ponytail: entidad se filtra en PHP porque SODA solo hace exact match;
+        // busca en entidad + municipio para que "Bogotá" / "Cali" funcionen
+        if (!empty($filters['entidad'])) {
+            $needle = $this->normalize($filters['entidad']);
+            $data = array_values(array_filter($data, fn ($item) =>
+                str_contains($this->normalize($item['entidad']), $needle)
+                || str_contains($this->normalize($item['municipio']), $needle)
+                || str_contains($this->normalize($item['ciudad']), $needle)
+            ));
+        }
 
         return ['data' => $data, 'total' => count($data)];
     }
@@ -67,6 +76,15 @@ class SecopService
             'modalidad'           => $raw['modalidad_de_contratacion'] ?? '',
             'valor'               => $raw['precio_base'] ?? $raw['valor_del_contrato'] ?? null,
             'municipio'           => $raw['ciudad_de_la_unidad_de'] ?? $raw['municipio'] ?? '',
+            'ciudad'              => $raw['ciudad_entidad'] ?? '',
         ];
+    }
+
+    private function normalize(string $str): string
+    {
+        // ponytail: strip accents + lowercase for accent-insensitive search
+        return mb_strtolower(trim(
+            iconv('UTF-8', 'ASCII//TRANSLIT', $str) ?: $str
+        ));
     }
 }

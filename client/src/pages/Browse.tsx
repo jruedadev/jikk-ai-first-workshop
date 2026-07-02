@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { convocatorias } from '../lib/api'
 
 type Convocatoria = {
@@ -9,23 +9,46 @@ type Convocatoria = {
   fecha_publicacion: string
 }
 
+const PAGE_SIZE = 20
+
 export default function Browse() {
   const [entidad, setEntidad] = useState('')
   const [estado, setEstado] = useState('')
   const [results, setResults] = useState<Convocatoria[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
 
-  async function search() {
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+
+  async function fetchPage(pageNum: number, searchFilters?: { entidad?: string; estado?: string }) {
     setLoading(true)
     try {
-      const resp = await convocatorias.search({ 
-        entidad: entidad || undefined, 
-        estado: estado || undefined 
+      const filters = searchFilters ?? { entidad: entidad || undefined, estado: estado || undefined }
+      const offset = (pageNum - 1) * PAGE_SIZE
+      const resp = await convocatorias.search({
+        ...filters,
+        limit: String(PAGE_SIZE),
+        offset: String(offset),
       } as Record<string, string>)
       setResults(resp.data || [])
+      setTotal(resp.total || 0)
       setSearched(true)
     } finally { setLoading(false) }
+  }
+
+  // ponytail: auto-load first page on mount
+  useEffect(() => { fetchPage(1) }, [])
+
+  function search() {
+    setPage(1)
+    fetchPage(1, { entidad: entidad || undefined, estado: estado || undefined })
+  }
+
+  function goTo(nextPage: number) {
+    setPage(nextPage)
+    fetchPage(nextPage)
   }
 
   return (
@@ -34,6 +57,7 @@ export default function Browse() {
       <div className="flex gap-3 mb-6">
         <input type="text" placeholder="Entidad (ej: ALCALDIA)" value={entidad}
           onChange={e => setEntidad(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && search()}
           className="border rounded px-3 py-2 flex-1" />
         <select value={estado} onChange={e => setEstado(e.target.value)}
           className="border rounded px-3 py-2">
@@ -64,6 +88,22 @@ export default function Browse() {
           </div>
         ))}
       </div>
+
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-center gap-4 mt-6">
+          <button onClick={() => goTo(page - 1)} disabled={page <= 1 || loading}
+            className="px-3 py-1 border rounded disabled:opacity-30 hover:bg-gray-50">
+            ← Anterior
+          </button>
+          <span className="text-sm text-gray-500">
+            Página {page} de {totalPages} ({total} resultados)
+          </span>
+          <button onClick={() => goTo(page + 1)} disabled={page >= totalPages || loading}
+            className="px-3 py-1 border rounded disabled:opacity-30 hover:bg-gray-50">
+            Siguiente →
+          </button>
+        </div>
+      )}
     </div>
   )
 }

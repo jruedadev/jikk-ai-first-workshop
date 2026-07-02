@@ -14,8 +14,10 @@ class SecopService
     public function search(array $filters = []): array
     {
         $params = [
-            '$limit'   => $filters['limit'] ?? 1000,
-            '$offset'  => $filters['offset'] ?? 0,
+            // ponytail: fetch large pool from SECOP for client-side filtering;
+            // user-requested limit/offset applied after filter
+            '$limit'  => 1000,
+            '$offset' => 0,
         ];
 
         // ponytail: solo estado va como param directo (valores categóricos);
@@ -48,7 +50,14 @@ class SecopService
             ));
         }
 
-        return ['data' => $data, 'total' => count($data)];
+        
+        // ponytail: slice for client pagination — total is pre-slice count
+        $total = count($data);
+        $pageSize = max(1, (int) ($filters['limit'] ?? 20));
+        $offset = max(0, (int) ($filters['offset'] ?? 0));
+        $data = array_slice($data, $offset, $pageSize);
+
+        return ['data' => $data, 'total' => $total];
     }
 
     public function findById(string $id): ?array
